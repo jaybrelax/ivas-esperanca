@@ -974,18 +974,46 @@ export default function AdminDashboard() {
                               if (filterType === 'F') return p.sexo === 'F';
                               if (filterType === 'P') return p.sexo === 'P';
                               return true;
-                            }).sort((a, b) => a.nome.localeCompare(b.nome, 'pt-BR'));
+                            }).sort((a, b) => {
+                              // Em "Todos", pets vão para o final da lista
+                              if (filterType === 'all') {
+                                const aPet = a.sexo === 'P' ? 1 : 0;
+                                const bPet = b.sexo === 'P' ? 1 : 0;
+                                if (aPet !== bPet) return aPet - bPet;
+                              }
+                              return a.nome.localeCompare(b.nome, 'pt-BR');
+                            });
+
+                            // Índice do primeiro pet (para o separador e a numeração própria dos pets)
+                            const firstPetIdx = filterType === 'all' ? filteredNomes.findIndex(p => p.sexo === 'P') : -1;
+
+                            // Origem do registro: sessao_id (envios novos) ou device_id (registros antigos, sem sessao_id)
+                            const getOrigemKey = (p: Participant): string | null => {
+                              if (p.sessao_id) return `s:${p.sessao_id}`;
+                              if (p.device_id && !['admin', 'device', 'seed', 'default'].includes(p.device_id)) return `d:${p.device_id}`;
+                              return null;
+                            };
+                            const editingP = adminEditingParticipantId ? allNomes.find(p => p.id === adminEditingParticipantId) : undefined;
+                            const editingOrigemKey = editingP ? getOrigemKey(editingP) : null;
 
                             return filteredNomes.length > 0 ? (
                               filteredNomes.map((p, idx) => {
                                 const isEditing = adminEditingParticipantId === p.id;
                                 const isSelected = selectedRowId === p.id;
                                 const isOculto = nomesOcultosArr.includes(p.nome.trim().toLowerCase());
+                                const displayNumber = firstPetIdx >= 0 && idx >= firstPetIdx ? idx - firstPetIdx + 1 : idx + 1;
+                                // Destaca os outros nomes enviados pela mesma pessoa enquanto um nome está em edição
+                                const isMesmaOrigem = !isEditing && editingOrigemKey !== null && getOrigemKey(p) === editingOrigemKey;
                                 return (
+                                  <React.Fragment key={p.id}>
+                                  {idx === firstPetIdx && (
+                                    <div className="px-2 py-2 bg-indigo-500/15 border-y border-indigo-500/30 text-[11px] font-bold text-indigo-200 uppercase tracking-widest">
+                                      🐱🐶 Pets ({filteredNomes.length - firstPetIdx})
+                                    </div>
+                                  )}
                                   <div
-                                    key={p.id}
                                     onClick={() => !isEditing && setSelectedRowId(isSelected ? null : p.id)}
-                                    className={`relative p-2 flex justify-between items-center text-xs hover:bg-white/5 transition-all cursor-pointer overflow-hidden ${isSelected ? 'py-4 bg-white/5' : ''}`}
+                                    className={`relative p-2 flex justify-between items-center text-xs hover:bg-white/5 transition-all cursor-pointer overflow-hidden ${isSelected ? 'py-4 bg-white/5' : ''} ${isMesmaOrigem ? 'bg-amber-400/20 hover:bg-amber-400/25 shadow-[inset_4px_0_0_0_rgb(251,191,36)]' : ''}`}
                                   >
                                     {isEditing ? (
                                       <div className="flex flex-wrap items-center gap-2 flex-grow" onClick={(e) => e.stopPropagation()}>
@@ -1021,7 +1049,7 @@ export default function AdminDashboard() {
                                       <>
                                         <div className="flex items-center gap-2 min-w-0 pr-4">
                                           <span className="font-mono text-sm text-indigo-300 font-bold w-5 shrink-0">
-                                            {idx + 1}
+                                            {displayNumber}
                                           </span>
                                           <span className="shrink-0 text-sm" title={PARTICIPANT_GENDERS[p.sexo].label}>{PARTICIPANT_GENDERS[p.sexo].icon}</span>
                                           <span className="font-semibold text-white uppercase text-sm">
@@ -1059,6 +1087,7 @@ export default function AdminDashboard() {
                                       </>
                                     )}
                                   </div>
+                                  </React.Fragment>
                                 );
                               })
                             ) : (

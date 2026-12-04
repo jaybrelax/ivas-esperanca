@@ -15,6 +15,7 @@ export interface Participant {
   sexo: ParticipantGender;
   criado_em: string;
   device_id: string;
+  sessao_id?: string; // ID da sessão de envio: nomes enviados na mesma visita compartilham o mesmo valor
   isFixo?: boolean;
 }
 
@@ -158,6 +159,22 @@ export function formatDateBr(dateString: string): string {
 // Quick generator for a unique ID
 export function generateId(): string {
   return Math.random().toString(36).substring(2, 11) + Date.now().toString(36);
+}
+
+// ID da sessão de envio (por aba/visita). Todos os nomes enviados na mesma sessão recebem o mesmo ID.
+const SESSION_STORAGE_SESSAO_KEY = 'gestor_eventos_sessao_id';
+export function getSessaoId(): string {
+  if (typeof window === 'undefined') return '';
+  try {
+    let sessaoId = sessionStorage.getItem(SESSION_STORAGE_SESSAO_KEY);
+    if (!sessaoId) {
+      sessaoId = 'ses-' + Math.random().toString(36).substring(2, 10);
+      sessionStorage.setItem(SESSION_STORAGE_SESSAO_KEY, sessaoId);
+    }
+    return sessaoId;
+  } catch {
+    return '';
+  }
 }
 
 // Generate default upcoming Friday helper
@@ -536,7 +553,8 @@ export async function addParticipantToEvento(eventoId: string, name: string, gen
     nome: formattedName,
     sexo: gender,
     criado_em: new Date().toISOString(),
-    device_id: deviceId
+    device_id: deviceId,
+    sessao_id: getSessaoId() || undefined
   };
   
   // Automatically order alphabetically right before saving
@@ -559,7 +577,8 @@ export async function addParticipantsToEvento(eventoId: string, participants: { 
   if (!target) return null;
   
   const validNewParticipants: Participant[] = [];
-  
+  const sessaoId = getSessaoId() || undefined;
+
   for (const p of participants) {
     const formattedName = p.nome.trim();
     if (!formattedName) continue;
@@ -574,7 +593,8 @@ export async function addParticipantsToEvento(eventoId: string, participants: { 
       nome: formattedName,
       sexo: p.sexo,
       criado_em: new Date().toISOString(),
-      device_id: deviceId
+      device_id: deviceId,
+      sessao_id: sessaoId
     });
   }
   
